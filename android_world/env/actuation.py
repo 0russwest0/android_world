@@ -166,28 +166,35 @@ def execute_adb_action(
     )
     adb_utils.issue_generic_request(command, env)
 
-  elif action.action_type == 'swipe':  # Inverse of scroll.
-    screen_width, screen_height = screen_size
-    mid_x, mid_y = 0.5 * screen_width, 0.5 * screen_height
-    direction = action.direction
-    if direction == 'down':
-      start_x, start_y = mid_x, 0
-      end_x, end_y = mid_x, screen_height
-    elif direction == 'up':
-      start_x, start_y = mid_x, screen_height
-      end_x, end_y = mid_x, 0
-    elif direction == 'left':
-      start_x, start_y = 0, mid_y
-      end_x, end_y = screen_width, mid_y
-    elif direction == 'right':
-      start_x, start_y = screen_width, mid_y
-      end_x, end_y = 0, mid_y
-    else:
-      print('Invalid direction')
-      return
-    command = adb_utils.generate_swipe_command(
-        int(start_x), int(start_y), int(end_x), int(end_y), 500
-    )
+  # elif action.action_type == 'swipe':  # Inverse of scroll.
+  #   screen_width, screen_height = screen_size
+  #   mid_x, mid_y = 0.5 * screen_width, 0.5 * screen_height
+  #   direction = action.direction
+  #   if direction == 'down':
+  #     start_x, start_y = mid_x, 0
+  #     end_x, end_y = mid_x, screen_height
+  #   elif direction == 'up':
+  #     start_x, start_y = mid_x, screen_height
+  #     end_x, end_y = mid_x, 0
+  #   elif direction == 'left':
+  #     start_x, start_y = 0, mid_y
+  #     end_x, end_y = screen_width, mid_y
+  #   elif direction == 'right':
+  #     start_x, start_y = screen_width, mid_y
+  #     end_x, end_y = 0, mid_y
+  #   else:
+  #     print('Invalid direction')
+  #     return
+  #   command = adb_utils.generate_swipe_command(
+  #       int(start_x), int(start_y), int(end_x), int(end_y), 500
+  #   )
+  #   adb_utils.issue_generic_request(command, env)
+  elif action.action_type == 'swipe':
+    x1 = action.x
+    y1 = action.y
+    x2 = action.x2
+    y2 = action.y2
+    command = adb_utils.generate_swipe_command(int(x1), int(y1), int(x2), int(y2))
     adb_utils.issue_generic_request(command, env)
 
   elif action.action_type == 'open_app':

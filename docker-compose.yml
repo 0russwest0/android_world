@@ -1,0 +1,44 @@
+version: "3.8"
+
+services:
+  envpool-manager:
+    build:
+      context: .
+      dockerfile: pool_manager/Dockerfile
+    image: envpool-manager-android-world:latest
+    container_name: envpool-manager-android-world
+    restart: unless-stopped
+    environment:
+      MANAGER_HOST: 0.0.0.0
+      MANAGER_PORT: 8080
+      ANDROID_ENV_IMAGE: "android-world"
+      POOL_TARGET: 16
+      POOL_MIN_IDLE: 4
+      POOL_MAX: 20
+      CONTAINER_CPUS: 4
+      CONTAINER_MEM: 8g
+      ENABLE_KVM: "true"
+      USE_PRIVILEGED: "false"
+      DOCKER_NETWORK: android-world-net
+      SDK_VOLUME: android-sdk
+      PORT_RANGE_START: 5000
+      PORT_RANGE_END: 5100
+      DIRECT_HOST: "47.86.173.81"
+    ports:
+      - "8080:8080"
+    networks:
+      - android-world-net
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - android-sdk:/var/lib/android-sdk-cache # SDK cache named volume used for env containers
+    privileged: false
+
+networks:
+  android-world-net:
+    name: android-world-net
+
+volumes:
+  android-sdk:
+    name: android-sdk
+
+

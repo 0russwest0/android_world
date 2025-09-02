@@ -76,8 +76,14 @@ class AndroidEnvClient:
         params={"wait_to_stabilize": wait_to_stabilize},
     )
     response.raise_for_status()
-    image = response.json()
-    return np.array(image["pixels"])
+    # Screenshot now returns PNG data directly
+    try:
+      import io
+      from PIL import Image  # type: ignore
+      img = Image.open(io.BytesIO(response.content))
+      return np.array(img)
+    except Exception as exc:
+      raise RuntimeError(f"Failed to decode PNG screenshot: {exc}") from exc
 
   def execute_action(
       self,

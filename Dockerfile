@@ -17,36 +17,49 @@ RUN apt update && apt install -y curl sudo wget unzip bzip2 libdrm-dev libxkbcom
 ARG ARCH="x86_64"
 ARG TARGET="google_apis"
 ARG API_LEVEL="33"
-ARG BUILD_TOOLS="33.0.0"
+ARG BUILD_TOOLS="36.0.0"
 ARG ANDROID_ARCH="x86_64"
 ARG ANDROID_API_LEVEL="android-${API_LEVEL}"
 ARG ANDROID_APIS="${TARGET};${ARCH}"
 ARG EMULATOR_PACKAGE="system-images;${ANDROID_API_LEVEL};${ANDROID_APIS}"
 ARG PLATFORM_VERSION="platforms;${ANDROID_API_LEVEL}"
 ARG BUILD_TOOL="build-tools;${BUILD_TOOLS}"
-ARG ANDROID_CMD="commandlinetools-linux-11076708_latest.zip"
+ARG ANDROID_CMD="commandlinetools-linux-13114758_latest.zip"
 ARG ANDROID_SDK_PACKAGES="${EMULATOR_PACKAGE} ${PLATFORM_VERSION} ${BUILD_TOOL} platform-tools emulator"
+ARG USE_HOST_SDK="true"
 
 #==============================
 # Set JAVA_HOME - SDK
 #==============================
 ENV ANDROID_SDK_ROOT=/opt/android
-ENV PATH="$PATH:$ANDROID_SDK_ROOT/cmdline-tools/tools:$ANDROID_SDK_ROOT/cmdline-tools/tools/bin:$ANDROID_SDK_ROOT/emulator:$ANDROID_SDK_ROOT/tools/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/build-tools/${BUILD_TOOLS}"
+ENV PATH="$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/cmdline-tools/tools:$ANDROID_SDK_ROOT/cmdline-tools/tools/bin:$ANDROID_SDK_ROOT/emulator:$ANDROID_SDK_ROOT/tools/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/build-tools/${BUILD_TOOLS}"
 ENV DOCKER="true"
+ENV EMULATOR_PACKAGE=${EMULATOR_PACKAGE}
+VOLUME ["/opt/android"]
 
 #============================================
 # Install required Android CMD-line tools
 #============================================
-RUN wget https://dl.google.com/android/repository/${ANDROID_CMD} -P /tmp && \
-    unzip -d $ANDROID_SDK_ROOT /tmp/$ANDROID_CMD && \
-    mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/tools && cd $ANDROID_SDK_ROOT/cmdline-tools &&  mv NOTICE.txt source.properties bin lib tools/  && \
-    cd $ANDROID_SDK_ROOT/cmdline-tools/tools && ls
+RUN if [ "${USE_HOST_SDK}" != "true" ]; then \
+      wget https://dl.google.com/android/repository/${ANDROID_CMD} -P /tmp && \
+      unzip -d $ANDROID_SDK_ROOT /tmp/$ANDROID_CMD && \
+      mkdir -p $ANDROID_SDK_ROOT/cmdline-tools/tools && cd $ANDROID_SDK_ROOT/cmdline-tools && mv NOTICE.txt source.properties bin lib tools/ && \
+      rm -f /tmp/${ANDROID_CMD} && \
+      cd $ANDROID_SDK_ROOT/cmdline-tools/tools && ls; \
+    else \
+      echo "Using host-mounted SDK at $ANDROID_SDK_ROOT; skipping cmdline-tools download"; \
+    fi
 
 #============================================
 # Install required packages using SDK manager
 #============================================
-RUN yes Y | sdkmanager --licenses
-RUN yes Y | sdkmanager --verbose --no_https ${ANDROID_SDK_PACKAGES}
+RUN if [ "${USE_HOST_SDK}" != "true" ]; then \
+      yes Y | sdkmanager --licenses && \
+      yes Y | sdkmanager --verbose --no_https ${ANDROID_SDK_PACKAGES}; \
+    else \
+      echo "Using host-mounted SDK; skipping sdkmanager installs"; \
+    fi
+
 #============================================
 # Create required emulator
 #============================================
@@ -54,7 +67,12 @@ ARG EMULATOR_NAME="Pixel_6_API_33"
 ARG EMULATOR_DEVICE="pixel_6"
 ENV EMULATOR_NAME=$EMULATOR_NAME
 ENV DEVICE_NAME=$EMULATOR_DEVICE
-RUN echo "no" | avdmanager --verbose create avd --force --name "${EMULATOR_NAME}" --device "${EMULATOR_DEVICE}" --package "${EMULATOR_PACKAGE}"
+# Build-time AVD creation is optional; when mounting host SDK, defer to runtime script
+RUN if [ "${USE_HOST_SDK}" != "true" ]; then \
+      echo "no" | avdmanager --verbose create avd --force --name "${EMULATOR_NAME}" --device "${EMULATOR_DEVICE}" --package "${EMULATOR_PACKAGE}"; \
+    else \
+      echo "Using host-mounted SDK; skipping AVD creation at build time"; \
+    fi
 
 
 #====================================
@@ -89,18 +107,20 @@ ARG PATH="$PATH:/root/.local/bin"
 ENV PATH="$PATH:/root/.local/bin"
 
 #=========================
-# Copying Scripts to root
+# Copying Scripts and Code
 #=========================
 COPY . /
 
-RUN chmod a+x docker_setup/start_emu.sh && \
-    chmod a+x docker_setup/start_emu_headless.sh && \
+RUN chmod a+x docker_setup/start_emu_headless.sh && \
     chmod a+x docker_setup/entrypoint.sh
 
 #====================================
 # Install dependencies
 #====================================
+# Install android_env python package
 RUN uv pip install . --system
+# FastAPI/uvicorn are not part of android_env's dependencies; install here
+RUN uv pip install fastapi uvicorn pillow --system
 
 #=======================
 # framework entry point

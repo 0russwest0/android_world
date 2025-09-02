@@ -60,6 +60,8 @@ ACTION_TYPE = 'action_type'
 INDEX = 'index'
 X = 'x'
 Y = 'y'
+X2 = 'x2'
+Y2 = 'y2'
 TEXT = 'text'
 DIRECTION = 'direction'
 APP_NAME = 'app_name'
@@ -70,6 +72,8 @@ ACTION_KEYS = [
     INDEX,
     X,
     Y,
+    X2,
+    Y2,
     TEXT,
     DIRECTION,
     APP_NAME,
@@ -91,6 +95,8 @@ class JSONAction:
       should be provided. See x, y attributes below.
     x: The x position to click, if the action is a click.
     y: The y position to click, if the action is a click.
+    x2: The x position to click, if the action is a swipe.
+    y2: The y position to click, if the action is a swipe.
     text: The text to type, if action is type.
     direction: The direction to scroll, if action is scroll.
     goal_status: If the status is a 'status' type, indicates the status of the
@@ -107,6 +113,8 @@ class JSONAction:
   index: Optional[str | int] = None
   x: Optional[int] = None
   y: Optional[int] = None
+  x2: Optional[int] = None
+  y2: Optional[int] = None
   text: Optional[str] = None
   direction: Optional[str] = None
   goal_status: Optional[str] = None

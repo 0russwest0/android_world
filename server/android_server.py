@@ -30,6 +30,9 @@ from android_world.env import json_action
 import fastapi
 import pydantic
 import uvicorn
+import numpy as np
+import os
+import subprocess
 
 
 class StateResponse(pydantic.BaseModel):
@@ -48,11 +51,12 @@ async def lifespan(fast_api_app: fastapi.FastAPI):
       freeze_datetime=True,
       adb_path="/opt/android/platform-tools/adb",
   )
+  fast_api_app.state.app_android_env.hide_automation_ui()
   task_registry = aw_registry_module.TaskRegistry()
   aw_registry = task_registry.get_registry(task_registry.ANDROID_WORLD_FAMILY)
   initial_suite = suite_utils.create_suite(
       task_registry=aw_registry,
-      n_task_combinations=2,
+      n_task_combinations=17,
       seed=42,  # Optional: for reproducibility
   )
   fast_api_app.state.suite = initial_suite
@@ -86,6 +90,15 @@ AndroidSuite = typing.Annotated[
 ]
 
 
+@app.get("/screen_size")
+async def get_screen_size(app_android_env: AndroidEnv):
+  """Returns the screen size of the Android environment."""
+  return {
+      "width": app_android_env.device_screen_size[0],
+      "height": app_android_env.device_screen_size[1],
+  }
+
+
 @app.post("/reset")
 async def reset(go_home: bool, app_android_env: AndroidEnv):
   """Resets the Android environment, optionally returning to the home screen."""
@@ -100,7 +113,16 @@ async def reset(go_home: bool, app_android_env: AndroidEnv):
 async def get_screenshot(wait_to_stabilize: bool, app_android_env: AndroidEnv):
   """Captures and returns the current screenshot of the Android environment."""
   state = app_android_env.get_state(wait_to_stabilize=wait_to_stabilize)
-  return {"pixels": state.pixels.tolist()}
+  pixels = state.pixels.tolist()
+  try:
+    import io
+    from PIL import Image  # type: ignore
+    img = Image.fromarray(np.asarray(pixels, dtype=np.uint8))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return fastapi.Response(content=buf.getvalue(), media_type="image/png")
+  except Exception as exc:  # pylint: disable=broad-except
+    raise fastapi.HTTPException(status_code=501, detail=f"PNG encoding unavailable: {exc}")
 
 
 @app.post("/execute_action")
@@ -214,6 +236,17 @@ async def get_task_template(
   return {"template": app_suite[task_type][task_idx].template}
 
 
+@task_router.get("/complexity")
+async def get_task_complexity(task_type: str, task_idx: int, app_suite: AndroidSuite):
+  """Gets the complexity of a specific task."""
+  return {"complexity": app_suite[task_type][task_idx].complexity}
+
+@app.post("/hide_automation_ui")
+async def hide_automation_ui(app_android_env: AndroidEnv):
+  """Hides the automation UI of the Android environment."""
+  app_android_env.hide_automation_ui()
+  return {"status": "success", "message": "Automation UI hidden."}
+
 @app.post("/close")
 async def close(app_android_env: AndroidEnv):
   """Closes the Android environment."""
@@ -224,11 +257,30 @@ async def close(app_android_env: AndroidEnv):
 @app.get("/health")
 async def health(app_android_env: AndroidEnv):
   """Checks the health of the Android environment server."""
-  if isinstance(app_android_env, interface.AsyncEnv):
-    return {"status": "success"}
-  raise fastapi.HTTPException(
-      status_code=500, detail="Environment not initialized"
-  )
+  initialized = isinstance(app_android_env, interface.AsyncEnv)
+  healthy = initialized
+  # Best-effort ADB readiness checks to avoid false positives
+  try:
+    adb_path = os.environ.get("ADB_PATH", "/opt/android/platform-tools/adb")
+    # Check adb devices has an emulator entry
+    devices_proc = subprocess.run(
+        [adb_path, "devices"], capture_output=True, text=True, timeout=3
+    )
+    devices_out = devices_proc.stdout.lower() if devices_proc.stdout else ""
+    has_emulator = "emulator-" in devices_out
+    # Check boot completed
+    boot_proc = subprocess.run(
+        [adb_path, "shell", "getprop", "sys.boot_completed"],
+        capture_output=True,
+        text=True,
+        timeout=3,
+    )
+    boot_ok = boot_proc.stdout.strip() == "1"
+    healthy = initialized and has_emulator and boot_ok
+  except Exception:
+    # If adb check fails, report not healthy
+    healthy = False
+  return {"healthy": bool(healthy)}
 
 
 app.include_router(suite_router)
