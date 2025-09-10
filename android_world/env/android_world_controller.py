@@ -323,6 +323,14 @@ def get_controller(
           ),
           adb_controller=config_classes.AdbControllerConfig(adb_path=adb_path),
       ),
+      coordinator=config_classes.CoordinatorConfig(
+        device_settings=config_classes.DeviceSettingsConfig(
+          show_touches=False,
+          show_pointer_location=False,
+          show_status_bar=False,
+          show_navigation_bar=False,
+        ),
+      ),
   )
   android_env_instance = loader.load(config)
   logging.info('Setting up AndroidWorldController.')
