@@ -47,7 +47,7 @@ async def lifespan(fast_api_app: fastapi.FastAPI):
   """Manages the lifecycle of the Android environment and task suite."""
   fast_api_app.state.app_android_env = env_launcher.load_and_setup_env(
       console_port=5554,
-      emulator_setup=True,
+      emulator_setup=False,
       freeze_datetime=True,
       adb_path="/opt/android/platform-tools/adb",
   )

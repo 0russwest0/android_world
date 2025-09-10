@@ -101,6 +101,18 @@ function hidden_policy() {
   adb shell "settings put global hidden_api_policy_pre_p_apps 1;settings put global hidden_api_policy_p_apps 1;settings put global hidden_api_policy 1"
 };
 
+function configure_touch_settings() {
+  # 设置show_touches，默认关闭，可通过环境变量SHOW_TOUCHES控制
+  show_touches=${SHOW_TOUCHES:-0}
+  adb shell "settings put system show_touches $show_touches"
+  echo "Set show_touches to $show_touches"
+  
+  # 设置pointer_location，默认关闭，可通过环境变量SHOW_POINTER_LOCATION控制
+  show_pointer_location=${SHOW_POINTER_LOCATION:-0}
+  adb shell "settings put system pointer_location $show_pointer_location"
+  echo "Set pointer_location to $show_pointer_location"
+};
+
 launch_emulator
 sleep 2
 
@@ -110,6 +122,8 @@ if check_emulator_status; then
   disable_animation
   sleep 1
   hidden_policy
+  sleep 1
+  configure_touch_settings
   sleep 1
 else
   echo "Emulator failed to start properly, exiting..."

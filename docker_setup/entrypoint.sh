@@ -85,6 +85,15 @@ ensure_avd
 
 # Start Emulator
 #============================================
-./docker_setup/start_emu_headless.sh && \
-adb root && \
-python3 -m server.android_server
+if [ "${AUTORUN}" == "false" ]; then
+  echo "AUTORUN is set to false. Skipping automatic startup."
+  echo "Dropping into shell for manual setup..."
+  exec "/bin/bash"
+else
+  echo "Starting emulator and server..."
+  # 启动模拟器
+  #============================================
+  ./docker_setup/start_emu_headless.sh && \
+  adb root && \
+  python3 -m server.android_server
+fi

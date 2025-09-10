@@ -389,6 +389,7 @@ class EnvPoolState:
             "ADB_PATH": os.environ.get("ADB_PATH", "/opt/android/platform-tools/adb"),
             # keep logs concise
             "VERBOSE_LOGS": os.environ.get("VERBOSE_LOGS", "false"),
+            "AUTORUN": os.environ.get("AUTORUN", "true"),
         }
         host_config = {
             "nano_cpus": CONTAINER_NANO_CPUS,
@@ -552,22 +553,18 @@ class EnvPoolState:
                 healthy = False
 
             if healthy:
+                try:
+                    if rec.network_ip:
+                        resp = await self._client_session.post(f"http://{rec.network_ip}:5000/reset", params={"go_home": "false"})
+                    else:
+                        resp = await self._client_session.post(f"http://{self._hostname}:{rec.host_port}/reset", params={"go_home": "false"})
+                    resp.raise_for_status()
+                except Exception:
+                    healthy = False
+
+            if healthy:
                 rec.last_health_at = now
                 if rec.status == "starting":
-                    # On first healthy transition, optionally perform a soft reset to prime the env
-                    if IDLE_RESET_ON_READY:
-                        try:
-                            if rec.network_ip:
-                                await self._client_session.post(f"http://{rec.network_ip}:5000/reset", params={"go_home": "false"})
-                            else:
-                                await self._client_session.post(f"http://{self._hostname}:{rec.host_port}/reset", params={"go_home": "false"})
-                        except Exception:
-                            # If reset fails, restart this container and skip marking it idle
-                            logger.warning(
-                                f"ready-reset-failed restarting env_id={rec.container_id} name={rec.name}"
-                            )
-                            await self._restart_container(rec.container_id)
-                            continue
                     rec.status = "idle"
                     rec.available_since = now
                     logger.info(f"Container {rec.container_id} ({rec.name}) transitioned from 'starting' to 'idle'")
